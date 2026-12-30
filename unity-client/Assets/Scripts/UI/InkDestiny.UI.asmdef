@@ -1,0 +1,17 @@
+{
+  "name": "InkDestiny.UI",
+  "rootNamespace": "InkDestiny.UI",
+  "references": [
+    "InkDestiny.Core",
+    "InkDestiny.Engine"
+  ],
+  "includePlatforms": [],
+  "excludePlatforms": [],
+  "allowUnsafeCode": false,
+  "overrideReferences": false,
+  "precompiledReferences": [],
+  "autoReferenced": true,
+  "defineConstraints": [],
+  "versionDefines": [],
+  "noEngineReferences": false
+}

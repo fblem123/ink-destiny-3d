@@ -1,19 +1,19 @@
 import { useEffect, useRef, useState } from 'react';
 import { Eye, Lock, Send, Sparkles, X } from 'lucide-react';
-import { useGameState } from '../core/gameStore';
+import { useActiveStoryPack, useGameState } from '../core/gameStore';
 import { storyEngine } from '../engine/storyEngine';
-import { PHOENIX_BANQUET_STORY } from '../stories/phoenixBanquet';
 
 export function DialogueDrawer() {
   const state = useGameState();
+  const pack = useActiveStoryPack();
   const [freeInput, setFreeInput] = useState('');
   const [sending, setSending] = useState(false);
   const scrollRef = useRef<HTMLDivElement | null>(null);
 
   const npcId = state.activeNpcId;
-  const npc = PHOENIX_BANQUET_STORY.npcs.find((n) => n.id === npcId);
+  const npc = pack.npcs.find((n) => n.id === npcId);
   const npcState = npcId ? state.npcs[npcId] : null;
-  const turns = npcId ? state.conversations[npcId] : [];
+  const turns = npcId ? state.conversations[npcId] ?? [] : [];
 
   const mindReadActive = state.mindRead.status === 'unlocked' && state.mindRead.enabled;
 
@@ -25,7 +25,7 @@ export function DialogueDrawer() {
 
   if (!npcId || !npc || !npcState) return null;
 
-  const availableClues = PHOENIX_BANQUET_STORY.clues.filter((c) => state.discoveredClues.includes(c.id));
+  const availableClues = pack.clues.filter((c) => state.discoveredClues.includes(c.id));
 
   const handleSendFree = async () => {
     if (!freeInput.trim() || sending) return;
@@ -40,19 +40,19 @@ export function DialogueDrawer() {
   };
 
   return (
-    <section className="dialogue-drawer glass-panel-strong">
-      {/* Header */}
+    <section className="dialogue-drawer glass-panel-strong ornate-frame">
+      {/* Header with Portrait Seal & Dual Micro-Bars */}
       <div
         style={{
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'space-between',
           padding: '11px 16px',
-          borderBottom: '1px solid rgba(218, 184, 122, 0.18)',
+          borderBottom: '1px solid rgba(218, 184, 122, 0.16)',
           gap: 12,
         }}
       >
-        <div style={{ display: 'flex', alignItems: 'center', gap: 11 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 11, flexWrap: 'wrap' }}>
           <div
             className="serif"
             style={{
@@ -66,12 +66,13 @@ export function DialogueDrawer() {
               color: '#fff',
               fontSize: 16,
               fontWeight: 700,
+              flexShrink: 0,
             }}
           >
             {npc.name[0]}
           </div>
           <div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
               <span className="serif" style={{ fontSize: 16, fontWeight: 700, color: '#fff6e0' }}>
                 {npc.name}
               </span>
@@ -80,14 +81,29 @@ export function DialogueDrawer() {
                 {npc.roleTag}
               </span>
             </div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 14, fontSize: 11, color: 'var(--text-muted)', marginTop: 2 }}>
-              <span>
-                好感 <strong style={{ color: '#6ee7b7' }}>{npcState.trust}</strong>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 14, fontSize: 11, color: 'var(--text-muted)', marginTop: 4, flexWrap: 'wrap' }}>
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+                好感
+                <span style={{ width: 46, height: 4, borderRadius: 99, background: 'rgba(255,255,255,0.09)', overflow: 'hidden', display: 'inline-block' }}>
+                  <span style={{ display: 'block', width: `${npcState.trust}%`, height: '100%', background: '#6ee7b7' }} />
+                </span>
+                <strong style={{ color: '#6ee7b7' }}>{npcState.trust}</strong>
               </span>
-              <span>
-                戒心 <strong style={{ color: '#fda4af' }}>{npcState.suspicion}</strong>
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+                戒心
+                <span style={{ width: 46, height: 4, borderRadius: 99, background: 'rgba(255,255,255,0.09)', overflow: 'hidden', display: 'inline-block' }}>
+                  <span style={{ display: 'block', width: `${npcState.suspicion}%`, height: '100%', background: '#f87171' }} />
+                </span>
+                <strong style={{ color: '#fda4af' }}>{npcState.suspicion}</strong>
               </span>
-              <span style={{ color: mindReadActive ? '#67e8f9' : 'var(--text-dim)', display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+              <span
+                style={{
+                  color: mindReadActive ? '#5eead4' : 'var(--text-dim)',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: 4,
+                }}
+              >
                 {mindReadActive ? <Eye size={11} /> : <Lock size={11} />}
                 {mindReadActive
                   ? '心声洞察生效中'
@@ -100,6 +116,7 @@ export function DialogueDrawer() {
         </div>
 
         <button
+          id="btn-close-dialogue"
           type="button"
           className="btn-ghost"
           style={{ padding: '5px 10px' }}
@@ -120,7 +137,7 @@ export function DialogueDrawer() {
           display: 'flex',
           flexDirection: 'column',
           gap: 10,
-          minHeight: 110,
+          minHeight: 108,
         }}
       >
         {turns.map((turn) => {
@@ -134,10 +151,10 @@ export function DialogueDrawer() {
                 padding: '9px 13px',
                 borderRadius: isPlayer ? '14px 14px 4px 14px' : '14px 14px 14px 4px',
                 background: isPlayer
-                  ? 'linear-gradient(135deg, rgba(214, 169, 86, 0.2), rgba(145, 96, 38, 0.25))'
-                  : 'rgba(24, 30, 44, 0.82)',
+                  ? 'linear-gradient(135deg, rgba(206, 162, 82, 0.2), rgba(138, 92, 36, 0.26))'
+                  : 'rgba(22, 28, 41, 0.84)',
                 border: isPlayer
-                  ? '1px solid rgba(235, 200, 131, 0.36)'
+                  ? '1px solid rgba(235, 200, 131, 0.34)'
                   : '1px solid rgba(255, 255, 255, 0.08)',
               }}
             >
@@ -149,13 +166,13 @@ export function DialogueDrawer() {
                   </span>
                 )}
               </div>
-              <div style={{ fontSize: 13.5, lineHeight: 1.65, color: '#f5efe2' }}>{turn.text}</div>
+              <div style={{ fontSize: 13.5, lineHeight: 1.68, color: '#f5efe2' }}>{turn.text}</div>
 
-              {/* Inner Thought — Strictly gated by plot-unlocked Mind-Reading! */}
+              {/* Inner Thought — Strictly gated by plot-unlocked Mind-Reading */}
               {!isPlayer && turn.innerThought && (
                 mindReadActive ? (
                   <div className="mind-thought-card">
-                    <span style={{ color: '#67e8f9', fontStyle: 'normal', fontWeight: 700, marginRight: 6 }}>
+                    <span style={{ color: '#5eead4', fontStyle: 'normal', fontWeight: 700, marginRight: 6 }}>
                       【内心心声】
                     </span>
                     “{turn.innerThought}”
@@ -181,18 +198,17 @@ export function DialogueDrawer() {
         })}
       </div>
 
-      {/* Action Area: Curated Choices + Present Clues + Free Input */}
+      {/* Action Area: Curated Strategic Choices + Clue Confrontation + Free Input */}
       <div
         style={{
           padding: '10px 16px 13px',
           borderTop: '1px solid rgba(218, 184, 122, 0.16)',
-          background: 'rgba(9, 12, 19, 0.72)',
+          background: 'rgba(8, 12, 19, 0.74)',
           display: 'flex',
           flexDirection: 'column',
           gap: 8,
         }}
       >
-        {/* Curated Strategic Choices */}
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
           {npc.dialogueOptions
             .filter((opt) => !opt.requiresMindRead || mindReadActive)
@@ -213,13 +229,13 @@ export function DialogueDrawer() {
                     cursor: used ? 'default' : 'pointer',
                     opacity: used ? 0.42 : 1,
                     border: isMindChoice
-                      ? '1px solid rgba(103, 232, 249, 0.62)'
-                      : '1px solid rgba(218, 184, 122, 0.28)',
+                      ? '1px solid rgba(94, 234, 212, 0.58)'
+                      : '1px solid rgba(218, 184, 122, 0.26)',
                     background: isMindChoice
-                      ? 'linear-gradient(135deg, rgba(14, 116, 144, 0.34), rgba(109, 40, 217, 0.32))'
-                      : 'rgba(25, 31, 46, 0.85)',
-                    color: isMindChoice ? '#cffafe' : '#efe6d4',
-                    transition: 'all 0.18s ease',
+                      ? 'linear-gradient(135deg, rgba(13, 86, 102, 0.42), rgba(15, 118, 110, 0.34))'
+                      : 'rgba(22, 28, 42, 0.86)',
+                    color: isMindChoice ? '#d8fffa' : '#efe6d4',
+                    transition: 'all 0.16s ease',
                   }}
                 >
                   {isMindChoice && <Sparkles size={11} style={{ marginRight: 4, verticalAlign: 'middle' }} />}
@@ -229,7 +245,6 @@ export function DialogueDrawer() {
             })}
         </div>
 
-        {/* Present Discovered Clues Row */}
         {availableClues.length > 0 && (
           <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
             <span style={{ fontSize: 11, color: 'var(--gold-soft)' }}>出示线索对质：</span>
@@ -257,7 +272,6 @@ export function DialogueDrawer() {
           </div>
         )}
 
-        {/* Free-Form Dialogue Input */}
         <form
           onSubmit={(e) => {
             e.preventDefault();
@@ -266,6 +280,7 @@ export function DialogueDrawer() {
           style={{ display: 'flex', gap: 8 }}
         >
           <input
+            id="dialogue-free-input"
             type="text"
             className="ink-input"
             placeholder={`自由输入你想对${npc.name}说的话或动作（如：“我已知晓酒茶合毒，你想如何收场？”）`}

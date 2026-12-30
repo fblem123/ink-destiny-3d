@@ -9,8 +9,8 @@ import type {
   LlmConfig,
   NpcId,
   RewritePreset,
+  StoryPackId,
 } from '../core/types';
-import { PHOENIX_BANQUET_STORY } from '../stories/phoenixBanquet';
 import { audioEngine } from './audioEngine';
 import { generateFreeDialogueReply } from './dialogueEngine';
 import { evaluateMindReadProgression } from './mindReadSystem';
@@ -25,6 +25,7 @@ function makeId(prefix: string): string {
 }
 
 function syncSceneState(state: GameState): void {
+  audioEngine.setAmbientMood(state.worldFlags.mood);
   eventBus.emit('scene:worldUpdated', {
     flags: state.worldFlags,
     mindReadActive: state.mindRead.status === 'unlocked' && state.mindRead.enabled,
@@ -34,7 +35,8 @@ function syncSceneState(state: GameState): void {
 
 function runMindReadCheckAndSync(): void {
   const before = gameStore.getState();
-  const evalRes = evaluateMindReadProgression(before);
+  const pack = gameStore.getActivePack();
+  const evalRes = evaluateMindReadProgression(before, pack);
 
   if (
     evalRes.nextMindRead.status !== before.mindRead.status ||
@@ -57,9 +59,27 @@ function runMindReadCheckAndSync(): void {
 }
 
 export const storyEngine = {
-  startWithOrigin(originId: FateOriginId): void {
-    gameStore.reset(originId);
+  startWithOrigin(originId: FateOriginId, storyPackId?: StoryPackId): void {
+    const prevPackId = gameStore.getState().storyPackId;
+    gameStore.reset(originId, storyPackId);
+    audioEngine.startAmbient();
     audioEngine.playRewrite();
+    const nextPackId = gameStore.getState().storyPackId;
+    if (nextPackId !== prevPackId) {
+      eventBus.emit('scene:storyPackChanged', { storyPackId: nextPackId });
+    }
+    // Capture initial entry checkpoint automatically
+    const origin = gameStore.getActivePack().origins.find((o) => o.id === originId);
+    gameStore.captureSnapshot(`初入水榭 · ${origin?.name ?? '开局'}`);
+    eventBus.emit('scene:resetPlayer', {});
+    syncSceneState(gameStore.getState());
+  },
+
+  switchStoryPack(storyPackId: StoryPackId): void {
+    gameStore.reset(null, storyPackId);
+    eventBus.emit('scene:storyPackChanged', { storyPackId });
+    eventBus.emit('scene:focusNpc', { npcId: null });
+    eventBus.emit('scene:focusClue', { clueId: null });
     eventBus.emit('scene:resetPlayer', {});
     syncSceneState(gameStore.getState());
   },
@@ -79,7 +99,11 @@ export const storyEngine = {
   },
 
   toggleAudio(): void {
-    gameStore.setState((prev) => ({ ...prev, audioEnabled: !prev.audioEnabled }));
+    gameStore.setState((prev) => {
+      const next = !prev.audioEnabled;
+      audioEngine.syncEnabled(next);
+      return { ...prev, audioEnabled: next };
+    });
   },
 
   toggleMindReadVision(): void {
@@ -116,6 +140,11 @@ export const storyEngine = {
     gameStore.setState((prev) => ({ ...prev, fateModalOpen: open }));
   },
 
+  setSnapshotModalOpen(open: boolean): void {
+    audioEngine.playClick();
+    gameStore.setState((prev) => ({ ...prev, snapshotModalOpen: open }));
+  },
+
   setSettingsModalOpen(open: boolean): void {
     audioEngine.playClick();
     gameStore.setState((prev) => ({ ...prev, settingsModalOpen: open }));
@@ -125,21 +154,63 @@ export const storyEngine = {
     gameStore.setState((prev) => ({ ...prev, llmConfig: cfg }));
   },
 
+  saveManualSnapshot(customLabel?: string): void {
+    const state = gameStore.getState();
+    const label =
+      customLabel?.trim() ||
+      `第 ${state.currentAct} 幕节点 · 偏离 ${state.divergence}%`;
+    gameStore.captureSnapshot(label);
+    audioEngine.playSnapshot();
+    gameStore.setState((prev) => ({
+      ...prev,
+      eventLog: [`【墨卷留影】已保存回溯快照「${label}」。`, ...prev.eventLog].slice(0, 14),
+    }));
+  },
+
+  rewindToSnapshot(snapshotId: string): void {
+    const ok = gameStore.restoreSnapshot(snapshotId);
+    if (!ok) return;
+    audioEngine.playRewrite();
+    eventBus.emit('scene:focusNpc', { npcId: null });
+    eventBus.emit('scene:focusClue', { clueId: null });
+    eventBus.emit('scene:rewritePulse', { intensity: 0.75 });
+    syncSceneState(gameStore.getState());
+  },
+
+  deleteSnapshot(snapshotId: string): void {
+    audioEngine.playClick();
+    gameStore.deleteSnapshot(snapshotId);
+  },
+
+  navigateToPosition(position: [number, number, number]): void {
+    audioEngine.playClick();
+    eventBus.emit('scene:navigateTo', { position });
+  },
+
   restoreCloudState(snapshot: GameState): void {
     audioEngine.playClueFound();
+    const prevPack = gameStore.getState().storyPackId;
     gameStore.setState((prev) => ({
       ...snapshot,
+      storyPackId: snapshot.storyPackId || prev.storyPackId,
+      snapshots: snapshot.snapshots ?? prev.snapshots,
+      snapshotModalOpen: false,
       llmConfig: prev.llmConfig,
       settingsModalOpen: false,
-      eventLog: ['【云端读档成功】已从云端恢复你的穿书进度！', ...snapshot.eventLog].slice(0, 14),
+      eventLog: ['【读档成功】已恢复你的穿书进度！', ...(snapshot.eventLog || [])].slice(0, 14),
     }));
+    const nextPack = gameStore.getState().storyPackId;
+    if (nextPack !== prevPack) {
+      eventBus.emit('scene:storyPackChanged', { storyPackId: nextPack });
+    }
     eventBus.emit('scene:focusNpc', { npcId: null });
     eventBus.emit('scene:focusClue', { clueId: null });
     syncSceneState(gameStore.getState());
   },
 
   inspectClue(clueId: string): void {
-    const clue = PHOENIX_BANQUET_STORY.clues.find((c) => c.id === clueId);
+    const pack = gameStore.getActivePack();
+    const clue = pack.clues.find((c) => c.id === clueId);
     if (!clue) return;
 
     const prevState = gameStore.getState();
@@ -154,9 +225,8 @@ export const storyEngine = {
     gameStore.setState((prev) => {
       const nextClues = isNew ? [...prev.discoveredClues, clueId] : prev.discoveredClues;
 
-      // Unlock any redacted script beats linked to this clue
       const nextBeats = { ...prev.beats };
-      for (const beatDef of PHOENIX_BANQUET_STORY.beats) {
+      for (const beatDef of pack.beats) {
         if (beatDef.revealByClueIds?.includes(clueId)) {
           nextBeats[beatDef.id] = {
             ...nextBeats[beatDef.id],
@@ -194,12 +264,13 @@ export const storyEngine = {
   },
 
   openNpcDialogue(npcId: NpcId): void {
-    const npc = PHOENIX_BANQUET_STORY.npcs.find((n) => n.id === npcId);
+    const pack = gameStore.getActivePack();
+    const npc = pack.npcs.find((n) => n.id === npcId);
     if (!npc) return;
 
     audioEngine.playClick();
     gameStore.setState((prev) => {
-      const existing = prev.conversations[npcId];
+      const existing = prev.conversations[npcId] ?? [];
       const nextConv: ChatTurn[] =
         existing.length > 0
           ? existing
@@ -242,14 +313,24 @@ export const storyEngine = {
   },
 
   selectDialogueOption(npcId: NpcId, option: DialogueOption): void {
-    const npc = PHOENIX_BANQUET_STORY.npcs.find((n) => n.id === npcId);
+    const pack = gameStore.getActivePack();
+    const npc = pack.npcs.find((n) => n.id === npcId);
     if (!npc) return;
 
-    audioEngine.playClick();
+    if (option.marksContradiction) {
+      audioEngine.playContradiction();
+      eventBus.emit('scene:npcEmotion', { npcId, cue: 'shock' });
+    } else if ((option.trustDelta ?? 0) >= 12) {
+      audioEngine.playClick();
+      eventBus.emit('scene:npcEmotion', { npcId, cue: 'trust' });
+    } else {
+      audioEngine.playClick();
+    }
+
     const playerTurn: ChatTurn = {
       id: makeId('p'),
       speaker: 'player',
-      speakerName: PHOENIX_BANQUET_STORY.protagonistName,
+      speakerName: pack.protagonistName,
       text: option.label,
       timestamp: Date.now(),
     };
@@ -287,7 +368,7 @@ export const storyEngine = {
         },
         conversations: {
           ...prev.conversations,
-          [npcId]: [...prev.conversations[npcId], playerTurn, npcTurn],
+          [npcId]: [...(prev.conversations[npcId] ?? []), playerTurn, npcTurn],
         },
         eventLog: option.narrativeLog
           ? [option.narrativeLog, ...prev.eventLog].slice(0, 14)
@@ -299,18 +380,26 @@ export const storyEngine = {
   },
 
   presentClueToNpc(npcId: NpcId, clueId: string): void {
-    const npc = PHOENIX_BANQUET_STORY.npcs.find((n) => n.id === npcId);
-    const clue = PHOENIX_BANQUET_STORY.clues.find((c) => c.id === clueId);
+    const pack = gameStore.getActivePack();
+    const npc = pack.npcs.find((n) => n.id === npcId);
+    const clue = pack.clues.find((c) => c.id === clueId);
     if (!npc || !clue) return;
 
     const reaction = npc.clueReactions[clueId];
     if (!reaction) return;
 
-    audioEngine.playClueFound();
+    if (reaction.marksContradiction || reaction.trustDelta < 0) {
+      audioEngine.playContradiction();
+      eventBus.emit('scene:npcEmotion', { npcId, cue: 'shock' });
+    } else {
+      audioEngine.playClueFound();
+      eventBus.emit('scene:npcEmotion', { npcId, cue: 'trust' });
+    }
+
     const playerTurn: ChatTurn = {
       id: makeId('pc'),
       speaker: 'player',
-      speakerName: PHOENIX_BANQUET_STORY.protagonistName,
+      speakerName: pack.protagonistName,
       text: `（出示【${clue.name}】）这件东西，${npc.name}可认得？`,
       clueUsedName: clue.name,
       timestamp: Date.now(),
@@ -348,7 +437,7 @@ export const storyEngine = {
         },
         conversations: {
           ...prev.conversations,
-          [npcId]: [...prev.conversations[npcId], playerTurn, npcTurn],
+          [npcId]: [...(prev.conversations[npcId] ?? []), playerTurn, npcTurn],
         },
         eventLog: [reaction.narrativeLog, ...prev.eventLog].slice(0, 14),
       };
@@ -360,28 +449,35 @@ export const storyEngine = {
   async sendFreeDialogue(npcId: NpcId, rawInput: string): Promise<void> {
     const trimmed = rawInput.trim();
     if (!trimmed) return;
-    const npc = PHOENIX_BANQUET_STORY.npcs.find((n) => n.id === npcId);
+    const pack = gameStore.getActivePack();
+    const npc = pack.npcs.find((n) => n.id === npcId);
     if (!npc) return;
 
     audioEngine.playClick();
     const playerTurn: ChatTurn = {
       id: makeId('pf'),
       speaker: 'player',
-      speakerName: PHOENIX_BANQUET_STORY.protagonistName,
+      speakerName: pack.protagonistName,
       text: trimmed,
       timestamp: Date.now(),
     };
 
-    // Optimistically append player's message first
     gameStore.setState((prev) => ({
       ...prev,
       conversations: {
         ...prev.conversations,
-        [npcId]: [...prev.conversations[npcId], playerTurn],
+        [npcId]: [...(prev.conversations[npcId] ?? []), playerTurn],
       },
     }));
 
-    const result = await generateFreeDialogueReply(npc, trimmed, gameStore.getState());
+    const result = await generateFreeDialogueReply(npc, trimmed, gameStore.getState(), pack);
+
+    if (result.marksContradiction) {
+      audioEngine.playContradiction();
+      eventBus.emit('scene:npcEmotion', { npcId, cue: 'shock' });
+    } else if (result.trustDelta >= 10) {
+      eventBus.emit('scene:npcEmotion', { npcId, cue: 'trust' });
+    }
 
     const npcTurn: ChatTurn = {
       id: makeId('nf'),
@@ -412,7 +508,7 @@ export const storyEngine = {
         },
         conversations: {
           ...prev.conversations,
-          [npcId]: [...prev.conversations[npcId], npcTurn],
+          [npcId]: [...(prev.conversations[npcId] ?? []), npcTurn],
         },
         eventLog: [result.narrativeLog, ...prev.eventLog].slice(0, 14),
       };
@@ -422,20 +518,25 @@ export const storyEngine = {
   },
 
   applyPresetRewrite(beatId: string, preset: RewritePreset): void {
-    const beatDef = PHOENIX_BANQUET_STORY.beats.find((b) => b.id === beatId);
+    const pack = gameStore.getActivePack();
+    const beatDef = pack.beats.find((b) => b.id === beatId);
     const state = gameStore.getState();
     if (!beatDef || state.rewritePower <= 0) return;
 
-    const result = buildPresetRewriteResult(preset, state);
+    // Auto-capture pre-rewrite snapshot so players can branch effortlessly
+    gameStore.captureSnapshot(`改写「${beatDef.actTitle}」前`);
+    const result = buildPresetRewriteResult(preset, state, pack);
     this.commitRewrite(beatId, result, false);
   },
 
   async applyCustomRewrite(beatId: string, customText: string): Promise<void> {
-    const beatDef = PHOENIX_BANQUET_STORY.beats.find((b) => b.id === beatId);
+    const pack = gameStore.getActivePack();
+    const beatDef = pack.beats.find((b) => b.id === beatId);
     const state = gameStore.getState();
     if (!beatDef || !customText.trim() || state.rewritePower <= 0) return;
 
-    const result = await executeCustomScriptRewrite(beatDef, customText, state);
+    gameStore.captureSnapshot(`亲笔改写「${beatDef.actTitle}」前`);
+    const result = await executeCustomScriptRewrite(beatDef, customText, state, pack);
     this.commitRewrite(beatId, result, true);
   },
 
@@ -454,7 +555,8 @@ export const storyEngine = {
     },
     isCustom: boolean
   ): void {
-    const beatDef = PHOENIX_BANQUET_STORY.beats.find((b) => b.id === beatId);
+    const pack = gameStore.getActivePack();
+    const beatDef = pack.beats.find((b) => b.id === beatId);
     if (!beatDef) return;
 
     audioEngine.playRewrite();
@@ -465,13 +567,17 @@ export const storyEngine = {
       const nextPressure = clamp(prev.canonPressure + result.canonPressureDelta);
       const nextNpcs = { ...prev.npcs };
 
-      for (const id of Object.keys(result.trustChanges) as NpcId[]) {
+      for (const id of Object.keys(result.trustChanges)) {
         const delta = result.trustChanges[id] ?? 0;
-        nextNpcs[id] = { ...nextNpcs[id], trust: clamp(nextNpcs[id].trust + delta) };
+        if (nextNpcs[id]) {
+          nextNpcs[id] = { ...nextNpcs[id], trust: clamp(nextNpcs[id].trust + delta) };
+        }
       }
-      for (const id of Object.keys(result.suspicionChanges) as NpcId[]) {
+      for (const id of Object.keys(result.suspicionChanges)) {
         const delta = result.suspicionChanges[id] ?? 0;
-        nextNpcs[id] = { ...nextNpcs[id], suspicion: clamp(nextNpcs[id].suspicion + delta) };
+        if (nextNpcs[id]) {
+          nextNpcs[id] = { ...nextNpcs[id], suspicion: clamp(nextNpcs[id].suspicion + delta) };
+        }
       }
 
       const nextBeats = {
@@ -516,36 +622,10 @@ export const storyEngine = {
 
   finalizeEnding(): void {
     const state = gameStore.getState();
-    const rewrittenCount = Object.values(state.beats).filter((b) => b.rewritten).length;
-    const xiaoTrust = state.npcs.xiao_jingheng.trust;
-    const luTrust = state.npcs.lu_chenzhou.trust;
-    const hasBreakWall = state.rewriteHistory.some((r) => r.tag.includes('破壁'));
-    const hasEscape = state.rewriteHistory.some((r) => r.tag.includes('自由') || r.tag.includes('踏月'));
-
-    let endingId = 'ending_survivor';
-
-    if (
-      (state.divergence >= 82 && state.canonPressure <= 25) ||
-      (hasBreakWall && state.divergence >= 70) ||
-      (state.mindRead.status === 'unlocked' && rewrittenCount >= 2 && state.divergence >= 78)
-    ) {
-      endingId = 'ending_script_master';
-    } else if (
-      (hasEscape || (state.worldFlags.allianceWithLu && luTrust >= 72)) &&
-      state.divergence >= 50
-    ) {
-      endingId = 'ending_moonlit_alliance';
-    } else if (
-      state.worldFlags.linExposed &&
-      xiaoTrust >= 58 &&
-      state.divergence >= 52
-    ) {
-      endingId = 'ending_phoenix_throne';
-    } else if (state.divergence < 35 && state.canonPressure >= 55 && rewrittenCount === 0) {
-      endingId = 'ending_canon_loop';
-    } else {
-      endingId = 'ending_survivor';
-    }
+    const pack = gameStore.getActivePack();
+    const endingId = pack.resolveEnding
+      ? pack.resolveEnding(state)
+      : pack.endings[0]?.id ?? 'ending_survivor';
 
     audioEngine.playEnding();
     gameStore.setState((prev) => ({
@@ -553,6 +633,7 @@ export const storyEngine = {
       activeNpcId: null,
       activeClueModalId: null,
       scriptPanelOpen: false,
+      snapshotModalOpen: false,
       endingId,
       worldFlags: {
         ...prev.worldFlags,

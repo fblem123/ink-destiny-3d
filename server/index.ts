@@ -26,6 +26,9 @@ const MIME_TYPES: Record<string, string> = {
   '.webp': 'image/webp',
   '.ico': 'image/x-icon',
   '.woff2': 'font/woff2',
+  '.wasm': 'application/wasm',
+  '.data': 'application/octet-stream',
+  '.symbols': 'application/octet-stream',
 };
 
 function sendJson(res: http.ServerResponse, status: number, payload: unknown): void {
@@ -63,19 +66,41 @@ function serveStaticFile(reqUrl: string, res: http.ServerResponse): void {
   let filePath = path.join(DIST_DIR, safePath === '/' ? 'index.html' : safePath);
 
   if (!filePath.startsWith(DIST_DIR) || !fs.existsSync(filePath) || fs.statSync(filePath).isDirectory()) {
+    // Do not return index.html for missing Unity WebGL build probes (so frontend probe accurately detects absence)
+    if (pathname.startsWith('/unity-build/')) {
+      sendJson(res, 404, { error: 'Unity WebGL build artifact not found' });
+      return;
+    }
     filePath = path.join(DIST_DIR, 'index.html');
   }
 
-  const ext = path.extname(filePath).toLowerCase();
-  const contentType = MIME_TYPES[ext] || 'application/octet-stream';
-  const cacheControl = pathname.startsWith('/assets/')
-    ? 'public, max-age=31536000, immutable'
-    : 'no-cache';
+  // Handle Unity WebGL pre-compressed .gz / .br artifacts cleanly
+  let contentEncoding: string | undefined;
+  let effectivePath = filePath;
+  if (filePath.endsWith('.gz')) {
+    contentEncoding = 'gzip';
+    effectivePath = filePath.slice(0, -3);
+  } else if (filePath.endsWith('.br')) {
+    contentEncoding = 'br';
+    effectivePath = filePath.slice(0, -3);
+  }
 
-  res.writeHead(200, {
+  const ext = path.extname(effectivePath).toLowerCase();
+  const contentType = MIME_TYPES[ext] || 'application/octet-stream';
+  const cacheControl =
+    pathname.startsWith('/assets/') || pathname.startsWith('/unity-build/Build/')
+      ? 'public, max-age=31536000, immutable'
+      : 'no-cache';
+
+  const headers: Record<string, string> = {
     'Content-Type': contentType,
     'Cache-Control': cacheControl,
-  });
+  };
+  if (contentEncoding) {
+    headers['Content-Encoding'] = contentEncoding;
+  }
+
+  res.writeHead(200, headers);
   fs.createReadStream(filePath).pipe(res);
 }
 

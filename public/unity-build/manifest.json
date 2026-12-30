@@ -1,0 +1,6 @@
+{
+  "available": false,
+  "protocolVersion": "1.0.0",
+  "engine": "Unity 2022.3 LTS (URP 14)",
+  "note": "Run Unity Menu: 墨命 (Ink Destiny) -> 2. 一键导出轻量化 WebGL 至前端 public-unity-build to enable Unity WebGL automatically."
+}

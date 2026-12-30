@@ -2,6 +2,8 @@ import type { StoryPack } from '../core/types';
 
 export const PHOENIX_BANQUET_STORY: StoryPack = {
   id: 'phoenix-banquet-v1',
+  genre: '古风权谋穿书',
+  sceneThemeId: 'pavilion_night',
   bookTitle: '《凤鸣九霄》',
   chapterTitle: '第三回 · 水榭毒酒夜宴',
   protagonistName: '沈清辞',
@@ -21,6 +23,8 @@ export const PHOENIX_BANQUET_STORY: StoryPack = {
       accentColor: '#5eead4',
       initialRewritePower: 3,
       initialDivergence: 8,
+      rewriteDivergenceMultiplier: 1,
+      rewritePressureMultiplier: 1,
     },
     {
       id: 'prophet',
@@ -34,6 +38,8 @@ export const PHOENIX_BANQUET_STORY: StoryPack = {
       accentColor: '#f4c97a',
       initialRewritePower: 3,
       initialDivergence: 14,
+      rewriteDivergenceMultiplier: 1,
+      rewritePressureMultiplier: 1,
     },
     {
       id: 'defier',
@@ -47,6 +53,8 @@ export const PHOENIX_BANQUET_STORY: StoryPack = {
       accentColor: '#f87171',
       initialRewritePower: 5,
       initialDivergence: 12,
+      rewriteDivergenceMultiplier: 1.22,
+      rewritePressureMultiplier: 1.3,
     },
   ],
   clues: [
@@ -57,6 +65,7 @@ export const PHOENIX_BANQUET_STORY: StoryPack = {
       position: [1.35, 1.04, -1.65],
       color: '#5eead4',
       meshType: 'winepot',
+      worldStateReaction: 'winepot',
       summary: '壶口凝着一层极淡的冷霜，凑近嗅闻有若有似无的苦杏仁涩味。',
       detail:
         '原著里只提“暖酒有毒”，可你仔细端详才发现：酒液本身只含微弱「醉芙蓉」，唯有碰到茶盏中的「乌头引」才会瞬间化为剧毒！单独验酒根本查不出破绽，好毒辣的双层局。',
@@ -127,8 +136,15 @@ export const PHOENIX_BANQUET_STORY: StoryPack = {
       robeColor: '#1e2942',
       sashColor: '#d4af37',
       hairStyle: 'crown',
+      gender: 'male',
+      expression: 'regal',
+      propType: 'mantle',
       position: [0.0, 0, -4.5],
       rotationY: 0,
+      intentReactionRules: [
+        { intents: ['expose', 'poison', 'ally'], trustDelta: 11, suspicionDelta: -8, divergenceDelta: 9 },
+        { intents: ['meta'], trustDelta: 8, suspicionDelta: 0, divergenceDelta: 11 },
+      ],
       publicBio: '靖王府世子，沈清辞的未婚夫。原著中冷峻多疑，被林婉柔的眼泪蒙蔽，亲手下令将沈清辞打入地牢。',
       hiddenSecret: '早已察觉夜宴有异并令暗卫戒备，但一直在试探沈清辞是蠢笨棋子还是另有城府。',
       greeting: '今夜荷风微凉，沈大小姐不在席间安坐，反倒四处张望——可是在等什么人？',
@@ -262,8 +278,22 @@ export const PHOENIX_BANQUET_STORY: StoryPack = {
       robeColor: '#e8d5de',
       sashColor: '#d87a98',
       hairStyle: 'bun',
+      gender: 'female',
+      expression: 'gentle',
+      propType: 'fan',
       position: [3.15, 0, -1.75],
       rotationY: -0.9,
+      intentReactionRules: [
+        {
+          intents: ['poison', 'expose', 'threat'],
+          trustDelta: -12,
+          suspicionDelta: 16,
+          divergenceDelta: 9,
+          marksContradiction: true,
+          setFlag: { mood: 'tense' },
+        },
+        { intents: ['soft'], trustDelta: 4, suspicionDelta: 0, divergenceDelta: -2 },
+      ],
       publicBio: '温婉柔弱、楚楚可怜的原著女主。擅长以退为进，在原著中凭借今夜毒酒苦肉计一举赢得世子怜惜。',
       hiddenSecret: '早已收受三皇子许诺，亲自备下“酒茶合毒”，只等沈清辞落套便反咬一口。',
       greeting: '清辞姐姐来啦！夜里风寒，妹妹特意温了这壶花雕，还配了上好明前茶，姐姐快趁热饮一杯吧。',
@@ -403,8 +433,20 @@ export const PHOENIX_BANQUET_STORY: StoryPack = {
       robeColor: '#17262a',
       sashColor: '#4e8975',
       hairStyle: 'ponytail',
+      gender: 'male',
+      expression: 'stoic',
+      propType: 'sword',
       position: [-5.1, 0, -2.5],
       rotationY: 1.05,
+      intentReactionRules: [
+        {
+          intents: ['ally', 'expose', 'poison'],
+          trustDelta: 14,
+          suspicionDelta: -10,
+          divergenceDelta: 10,
+          setFlag: { allianceWithLu: true },
+        },
+      ],
       publicBio: '沉默寡言的玄衣影卫，负责水榭外围警戒。原著中戏份寥寥，只奉命将沈清辞押入地牢。',
       hiddenSecret: '曾受沈父镇远侯旧恩，暗中查到三皇子密谋，却一直观望沈清辞是否值得托付真相。',
       greeting: '（手按剑柄，声音低沉克制）夜露寒重，月门外闲人莫近。沈小姐请回亭中吧。',
@@ -540,8 +582,21 @@ export const PHOENIX_BANQUET_STORY: StoryPack = {
       robeColor: '#d7a96e',
       sashColor: '#8d5b3e',
       hairStyle: 'twin',
+      gender: 'female',
+      expression: 'timid',
+      propType: 'lantern_tray',
       position: [-2.75, 0, 2.25],
       rotationY: 0.75,
+      intentReactionRules: [
+        {
+          intents: ['ally', 'soft', 'poison'],
+          trustDelta: 15,
+          suspicionDelta: -12,
+          divergenceDelta: 8,
+          marksContradiction: true,
+        },
+        { intents: ['threat'], trustDelta: -10, suspicionDelta: 12, divergenceDelta: 3 },
+      ],
       publicBio: '从小侍奉沈清辞的贴身丫鬟。原著中在关键时刻“反水指证”小姐下毒，成为压死沈清辞的最后一根稻草。',
       hiddenSecret: '亲弟弟被林婉柔抓去要挟，被迫在茶中动了手脚，却冒死藏下解毒药包与字条暗中报信。',
       greeting: '小、小姐！您怎么走到屏风这边来了？林小姐还在那边候着敬酒呢，咱们快回去吧……',
@@ -877,4 +932,89 @@ export const PHOENIX_BANQUET_STORY: StoryPack = {
         '“果然还是逃不掉原著的笔锋么……”意识沉入墨海的前一刻，你掌心那股不甘的执念再次滚烫燃烧——墨卷倒转，子夜初至。这一次，收集更多线索、揭破伪装、放手改写剧本吧！',
     },
   ],
+  mindReadRules: {
+    primaryOriginId: 'lingxi',
+    resonanceClueId: 'clue_jade',
+    hiddenBreakthroughKeyClues: 3,
+    hiddenBreakthroughDivergence: 55,
+    primaryRouteTitle: '灵犀执念 · 读心主线觉醒条件',
+    primaryStepClueLabel: '拾取并查验石桥畔的「裂纹灵犀玉佩」',
+    primaryStepContradictionLabel: '在对话中识破林婉柔或春桃的言行破绽',
+    primaryUnlockReason: '【灵犀觉醒】你以裂纹灵犀玉佩为引，当面识破书中人物言行破绽，打通「心声洞察」！',
+    hiddenUnlockReason: '【破妄奇遇】你虽未选灵犀命格，却凭借 3+ 核心铁证与超高剧情偏离度撕开原著裂缝，意外觉醒「心声洞察」！',
+    resonanceClueLog: '【灵犀初鸣】灵犀玉佩微微发烫——再去对话中戳破一次人物谎言或破绽，即可唤醒读心之力！',
+    resonanceContradictionLog: '【灵犀初鸣】你捕捉到角色言行矛盾，脑中隐现异音——去石桥灯旁寻得「裂纹灵犀玉佩」即可彻底觉醒读心！',
+    primaryUnlockLog: '【金手指觉醒】裂纹灵犀玉佩清芒一闪——你解锁了「心声洞察（读心术）」，现在可看见书中人物的真实内心想法！',
+    hiddenUnlockLog: '【隐藏奇遇觉醒】原著世界因剧烈偏离出现裂缝，你手中的灵犀玉佩共鸣震碎迷障——意外解锁「心声洞察」！',
+  },
+  customRewriteRules: [
+    {
+      pattern: '摔|碎|掀桌|砸|泼',
+      tag: '霸气掀桌',
+      divergenceBonus: 8,
+      pressureBonus: -6,
+      trustChanges: { lin_wanrou: -26, xiao_jingheng: 14 },
+      worldFlags: { wineShattered: true, linExposed: true, mood: 'exposed' },
+      feedback: '玉盏骤碎，水榭灯火骤亮——你的掀桌改写震慑全场！',
+    },
+    {
+      pattern: '换杯|调换|偷换|反敬|让她喝',
+      tag: '反杀换盏',
+      divergenceBonus: 8,
+      pressureBonus: -6,
+      trustChanges: { lin_wanrou: -30, xiao_jingheng: 18 },
+      worldFlags: { wineSwapped: true, linExposed: true, mood: 'exposed' },
+      feedback: '主案青玉酒壶悄然易位！你令毒计原封不动反噬给了设局之人！',
+    },
+    {
+      pattern: '退婚|私奔|离开|江湖|出逃|陆沉舟',
+      tag: '踏月出局',
+      divergenceBonus: 7,
+      trustChanges: { lu_chenzhou: 26, chuntao: 14 },
+      worldFlags: { allianceWithLu: true },
+      feedback: '月洞门梅风骤起，你改写的剧本为自己撕开了一条通往自由的生路！',
+    },
+    {
+      pattern: '世子|萧景珩|联手|暗卫|收网|三皇子|密信|账',
+      tag: '权谋逆转',
+      divergenceBonus: 6,
+      pressureBonus: -8,
+      trustChanges: { xiao_jingheng: 20, lu_chenzhou: 14 },
+      worldFlags: { guardsAlerted: true, secretRevealed: true, linExposed: true, mood: 'triumph' },
+    },
+    {
+      pattern: '穿书|剧本|天道|作者|主宰|改写世界',
+      tag: '破壁执笔',
+      divergenceBonus: 12,
+      pressureBonus: -14,
+      worldFlags: { mood: 'triumph' },
+      feedback: '金墨自卷轴倾泻而出，整座水榭仿佛听见了造物主的批注！',
+    },
+  ],
+  resolveEnding(state) {
+    const rewrittenCount = Object.values(state.beats).filter((b) => b.rewritten).length;
+    const xiaoTrust = state.npcs.xiao_jingheng?.trust ?? 0;
+    const luTrust = state.npcs.lu_chenzhou?.trust ?? 0;
+    const hasBreakWall = state.rewriteHistory.some((r) => r.tag.includes('破壁'));
+    const hasEscape = state.rewriteHistory.some((r) => r.tag.includes('自由') || r.tag.includes('踏月'));
+
+    if (
+      (state.divergence >= 82 && state.canonPressure <= 25) ||
+      (hasBreakWall && state.divergence >= 70) ||
+      (state.mindRead.status === 'unlocked' && rewrittenCount >= 2 && state.divergence >= 78)
+    ) {
+      return 'ending_script_master';
+    }
+    if ((hasEscape || (state.worldFlags.allianceWithLu && luTrust >= 72)) && state.divergence >= 50) {
+      return 'ending_moonlit_alliance';
+    }
+    if (state.worldFlags.linExposed && xiaoTrust >= 58 && state.divergence >= 52) {
+      return 'ending_phoenix_throne';
+    }
+    if (state.divergence < 35 && state.canonPressure >= 55 && rewrittenCount === 0) {
+      return 'ending_canon_loop';
+    }
+    return 'ending_survivor';
+  },
 };
+

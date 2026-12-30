@@ -1,0 +1,19 @@
+{
+  "name": "InkDestiny.Bridge",
+  "rootNamespace": "InkDestiny.Bridge",
+  "references": [
+    "InkDestiny.Core",
+    "InkDestiny.Engine",
+    "InkDestiny.Scene2D3D",
+    "InkDestiny.UI"
+  ],
+  "includePlatforms": [],
+  "excludePlatforms": [],
+  "allowUnsafeCode": false,
+  "overrideReferences": false,
+  "precompiledReferences": [],
+  "autoReferenced": true,
+  "defineConstraints": [],
+  "versionDefines": [],
+  "noEngineReferences": false
+}

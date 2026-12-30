@@ -1,11 +1,11 @@
 import { useState } from 'react';
-import { BookOpen, CheckCircle2, Feather, Flame, Lock, Sparkles, X } from 'lucide-react';
-import { useGameState } from '../core/gameStore';
+import { BookOpen, CheckCircle2, Feather, Flame, History, Lock, Sparkles, X } from 'lucide-react';
+import { useActiveStoryPack, useGameState } from '../core/gameStore';
 import { storyEngine } from '../engine/storyEngine';
-import { PHOENIX_BANQUET_STORY } from '../stories/phoenixBanquet';
 
 export function ScriptPanel() {
   const state = useGameState();
+  const pack = useActiveStoryPack();
   const [editingBeatId, setEditingBeatId] = useState<string | null>(null);
   const [customDraft, setCustomDraft] = useState('');
   const [submitting, setSubmitting] = useState(false);
@@ -17,6 +17,7 @@ export function ScriptPanel() {
   if (!state.scriptPanelOpen) {
     return (
       <button
+        id="btn-script-tab"
         type="button"
         className="script-toggle-tab glass-panel"
         onClick={() => storyEngine.setScriptPanelOpen(true)}
@@ -40,12 +41,12 @@ export function ScriptPanel() {
   };
 
   return (
-    <aside className="script-drawer glass-panel-strong">
+    <aside className="script-drawer glass-panel-strong ornate-frame">
       {/* Header */}
       <div
         style={{
           padding: '14px 16px',
-          borderBottom: '1px solid rgba(218, 184, 122, 0.2)',
+          borderBottom: '1px solid rgba(218, 184, 122, 0.18)',
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'space-between',
@@ -59,10 +60,11 @@ export function ScriptPanel() {
             </h2>
           </div>
           <div style={{ fontSize: 11.5, color: 'var(--text-muted)', marginTop: 3 }}>
-            剩余朱砂执笔：<strong style={{ color: '#fda4af' }}>{state.rewritePower} 次</strong> · 已改写 {rewrittenCount}/3 幕
+            剩余朱砂执笔：<strong style={{ color: '#fda4af' }}>{state.rewritePower} 次</strong> · 已改写 {rewrittenCount}/{pack.beats.length} 幕
           </div>
         </div>
         <button
+          id="btn-close-script"
           type="button"
           className="btn-ghost"
           style={{ padding: '5px 8px' }}
@@ -74,8 +76,8 @@ export function ScriptPanel() {
 
       {/* Beats Scroll List */}
       <div style={{ flex: 1, overflowY: 'auto', padding: '13px 15px', display: 'flex', flexDirection: 'column', gap: 12 }}>
-        {PHOENIX_BANQUET_STORY.beats.map((beat) => {
-          const bState = state.beats[beat.id];
+        {pack.beats.map((beat) => {
+          const bState = state.beats[beat.id] ?? { id: beat.id, revealedRedacted: false, rewritten: false };
           const hasEnoughClues = state.discoveredClues.length >= beat.minCluesToRewrite;
           const canRewrite = beat.rewritable && hasEnoughClues && state.rewritePower > 0;
           const isEditing = editingBeatId === beat.id;
@@ -90,19 +92,22 @@ export function ScriptPanel() {
                   <span style={{ fontSize: 11, color: 'var(--text-muted)', marginLeft: 8 }}>{beat.timeLabel}</span>
                 </div>
                 {bState.rewritten ? (
-                  <span className="pill-badge" style={{ background: 'rgba(235,200,131,0.2)', color: 'var(--gold)', border: '1px solid rgba(235,200,131,0.5)' }}>
+                  <span className="pill-badge" style={{ background: 'rgba(235,200,131,0.18)', color: 'var(--gold)', border: '1px solid rgba(235,200,131,0.48)' }}>
                     <CheckCircle2 size={11} />
                     已改写 · {bState.rewriteTag}
                   </span>
                 ) : (
-                  <span className="pill-badge" style={{ background: 'rgba(224,93,93,0.16)', color: '#fca5a5' }}>
+                  <span className="pill-badge" style={{ background: 'rgba(217,83,79,0.16)', color: '#fca5a5' }}>
                     原著宿命
                   </span>
                 )}
               </div>
 
               {/* Original Canon Paragraph */}
-              <p className={bState.rewritten ? 'script-original-struck' : ''} style={{ fontSize: 12.5, lineHeight: 1.65, color: bState.rewritten ? undefined : '#dcd3c2' }}>
+              <p
+                className={bState.rewritten ? 'script-original-struck' : ''}
+                style={{ fontSize: 12.5, lineHeight: 1.66, color: bState.rewritten ? undefined : '#dcd3c2' }}
+              >
                 {beat.originalText}
               </p>
 
@@ -129,15 +134,15 @@ export function ScriptPanel() {
                 </div>
               )}
 
-              {/* Rewrite Trigger / Workbench */}
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: 2 }}>
+              {/* Rewrite Trigger */}
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: 2, gap: 8 }}>
                 {!hasEnoughClues ? (
                   <span style={{ fontSize: 11, color: 'var(--text-muted)' }}>
-                    需在 3D 场景查验至少 {beat.minCluesToRewrite} 件线索方可执笔改写（当前 {state.discoveredClues.length}）
+                    需在 3D 场景查验至少 {beat.minCluesToRewrite} 件线索方可执笔（当前 {state.discoveredClues.length}）
                   </span>
                 ) : (
                   <span style={{ fontSize: 11, color: '#9ee8c7' }}>
-                    {bState.rewritten ? '可再次覆写本幕走向' : '线索已备，可提朱砂笔改写此幕'}
+                    {bState.rewritten ? '可再次覆写（改写前自动保存回溯点）' : '线索已备，改写前将自动留存回溯快照'}
                   </span>
                 )}
 
@@ -153,15 +158,15 @@ export function ScriptPanel() {
                 </button>
               </div>
 
-              {/* Expanded Rewrite Presets + Custom Free Authoring */}
+              {/* Expanded Rewrite Presets + Free Authoring */}
               {isEditing && canRewrite && (
                 <div
                   style={{
                     marginTop: 4,
                     padding: 11,
                     borderRadius: 11,
-                    background: 'rgba(10, 13, 22, 0.85)',
-                    border: '1px solid rgba(224, 93, 93, 0.38)',
+                    background: 'rgba(10, 14, 22, 0.88)',
+                    border: '1px solid rgba(217, 83, 79, 0.36)',
                     display: 'flex',
                     flexDirection: 'column',
                     gap: 8,
@@ -182,8 +187,8 @@ export function ScriptPanel() {
                         textAlign: 'left',
                         padding: '8px 10px',
                         borderRadius: 9,
-                        border: '1px solid rgba(235, 200, 131, 0.25)',
-                        background: 'rgba(28, 32, 46, 0.85)',
+                        border: '1px solid rgba(235, 200, 131, 0.24)',
+                        background: 'rgba(26, 31, 45, 0.86)',
                         color: 'var(--text-main)',
                         cursor: 'pointer',
                         transition: 'border-color 0.16s ease',
@@ -193,7 +198,7 @@ export function ScriptPanel() {
                         <strong className="serif" style={{ fontSize: 13, color: 'var(--gold)' }}>
                           {preset.title}
                         </strong>
-                        <span className="pill-badge" style={{ background: 'rgba(224,93,93,0.2)', color: '#fecaca' }}>
+                        <span className="pill-badge" style={{ background: 'rgba(217,83,79,0.2)', color: '#fecaca' }}>
                           {preset.tag}
                         </span>
                       </div>
@@ -228,26 +233,42 @@ export function ScriptPanel() {
         })}
       </div>
 
-      {/* Footer: Settle Ending */}
+      {/* Footer: Snapshot Quick Link + Settle Ending */}
       <div
         style={{
           padding: '12px 15px',
-          borderTop: '1px solid rgba(218, 184, 122, 0.2)',
-          background: 'rgba(9, 12, 19, 0.78)',
+          borderTop: '1px solid rgba(218, 184, 122, 0.18)',
+          background: 'rgba(8, 12, 19, 0.8)',
           display: 'flex',
           flexDirection: 'column',
-          gap: 7,
+          gap: 8,
         }}
       >
-        <div style={{ fontSize: 11.5, color: 'var(--text-muted)', display: 'flex', justifyContent: 'space-between' }}>
-          <span>子时终章结算</span>
+        <div style={{ fontSize: 11.5, color: 'var(--text-muted)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
           <span>
             {rewrittenCount === 0
-              ? '尚未改写剧本（直接结算可能触发原著反噬）'
-              : `已改写 ${rewrittenCount} 幕 · 可随时定稿查看结局`}
+              ? '尚未改写剧本（直接结算易受原著反噬）'
+              : `已改写 ${rewrittenCount} 幕 · 可随时定稿揭晓结局`}
           </span>
+          <button
+            type="button"
+            onClick={() => storyEngine.setSnapshotModalOpen(true)}
+            style={{
+              background: 'none',
+              border: 'none',
+              color: 'var(--gold-soft)',
+              fontSize: 11.5,
+              cursor: 'pointer',
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: 4,
+            }}
+          >
+            <History size={12} />
+            <span>回溯点 ({state.snapshots.length})</span>
+          </button>
         </div>
-        <button type="button" className="btn-gold" style={{ width: '100%' }} onClick={() => storyEngine.finalizeEnding()}>
+        <button id="btn-finalize-ending" type="button" className="btn-gold" style={{ width: '100%' }} onClick={() => storyEngine.finalizeEnding()}>
           <Sparkles size={15} />
           <span>定稿收束 · 揭晓你的穿书结局</span>
         </button>

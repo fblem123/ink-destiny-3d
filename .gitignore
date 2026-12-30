@@ -12,6 +12,9 @@ dist-server/
 *.key.json
 service-account*.json
 
+# Local cloud project bindings
+.firebaserc
+
 # Logs & OS
 *.log
 .DS_Store

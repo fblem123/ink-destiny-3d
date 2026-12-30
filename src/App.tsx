@@ -1,17 +1,18 @@
 import { useEffect, useRef } from 'react';
-import { Compass, Sparkles } from 'lucide-react';
 import { eventBus } from './core/eventBus';
 import { gameStore, useGameState } from './core/gameStore';
 import { storyEngine } from './engine/storyEngine';
-import { SceneManager } from './scene3d/SceneManager';
+import { renderEngineHost } from './scene3d/unityWebGLBridge';
 import { ClueModal } from './ui/ClueModal';
 import { DialogueDrawer } from './ui/DialogueDrawer';
 import { EndingModal } from './ui/EndingModal';
 import { FateTalentModal } from './ui/FateTalentModal';
 import { IntroOverlay } from './ui/IntroOverlay';
 import { MindUnlockToast } from './ui/MindUnlockToast';
+import { SceneGuideBar } from './ui/SceneGuideBar';
 import { ScriptPanel } from './ui/ScriptPanel';
 import { SettingsModal } from './ui/SettingsModal';
+import { SnapshotModal } from './ui/SnapshotModal';
 import { TopHud } from './ui/TopHud';
 import { WorldMarkers } from './ui/WorldMarkers';
 
@@ -19,12 +20,13 @@ export function App() {
   const hostRef = useRef<HTMLDivElement | null>(null);
   const state = useGameState();
 
-  // Initialize Three.js SceneManager once and connect Scene -> Engine events
+  // Mount dual-engine RenderEngineHost (Unity 2022.3 LTS WebGL if exported, else lightweight Three.js)
   useEffect(() => {
     const el = hostRef.current;
     if (!el) return;
 
-    const sceneManager = new SceneManager(el);
+    void renderEngineHost.mount(el);
+
     const unsubNpc = eventBus.on('scene:npcClicked', ({ npcId }) => {
       storyEngine.openNpcDialogue(npcId);
     });
@@ -42,6 +44,7 @@ export function App() {
         storyEngine.closeNpcDialogue();
         storyEngine.closeClueModal();
         storyEngine.setFateModalOpen(false);
+        storyEngine.setSnapshotModalOpen(false);
         storyEngine.setSettingsModalOpen(false);
       }
     };
@@ -51,19 +54,18 @@ export function App() {
       window.removeEventListener('keydown', onKeyShortcuts);
       unsubNpc();
       unsubClue();
-      sceneManager.dispose();
+      renderEngineHost.dispose();
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const mindVisionOn = state.mindRead.status === 'unlocked' && state.mindRead.enabled;
 
   return (
     <main className="game-root">
-      {/* 3D Lightweight WebGL Canvas */}
+      {/* Pluggable 2D/3D Canvas Host (Unity WebGL or Three.js) */}
       <div ref={hostRef} className="scene-canvas-host" />
 
-      {/* Ethereal Mind-Reading Edge Vignette (only when unlocked & enabled) */}
+      {/* Ethereal Cyan-Jade Mind-Reading Edge Vignette (only when unlocked & enabled) */}
       {state.started && mindVisionOn && <div className="mind-aura-vignette" />}
 
       {/* 3D Projected World Markers & Floating 3D Inner Thoughts */}
@@ -75,32 +77,7 @@ export function App() {
           <TopHud />
           <ScriptPanel />
           <MindUnlockToast />
-
-          {/* Bottom-Left Compact Narrative Feed & Controls Hint (hidden while dialogue open to keep UI clean) */}
-          {!state.activeNpcId && (
-            <div className="bottom-left-dock">
-              <div className="mini-feed glass-panel">
-                <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 11, color: 'var(--gold)', marginBottom: 4 }}>
-                  <Sparkles size={12} />
-                  <span>穿书动态</span>
-                </div>
-                <div style={{ color: '#f0e8d7' }}>{state.eventLog[0]}</div>
-                {state.eventLog[1] && (
-                  <div style={{ color: 'var(--text-muted)', fontSize: 11, marginTop: 4 }}>
-                    {state.eventLog[1]}
-                  </div>
-                )}
-              </div>
-
-              <div className="controls-chip glass-panel">
-                <Compass size={12} style={{ color: 'var(--gold-soft)' }} />
-                <span><span className="kbd">WASD</span> / 点击地面行走</span>
-                <span>拖拽环视</span>
-                <span>点击人物对话 · 点发光物搜证</span>
-              </div>
-            </div>
-          )}
-
+          <SceneGuideBar />
           <DialogueDrawer />
         </>
       )}
@@ -109,6 +86,7 @@ export function App() {
       {!state.started && <IntroOverlay />}
       <ClueModal />
       <FateTalentModal />
+      <SnapshotModal />
       <SettingsModal />
       <EndingModal />
     </main>

@@ -1,20 +1,20 @@
 import { CheckCircle2, Sparkles, X } from 'lucide-react';
-import { useGameState } from '../core/gameStore';
+import { useActiveStoryPack, useGameState } from '../core/gameStore';
 import { storyEngine } from '../engine/storyEngine';
-import { PHOENIX_BANQUET_STORY } from '../stories/phoenixBanquet';
 
 export function ClueModal() {
   const state = useGameState();
+  const pack = useActiveStoryPack();
   const clueId = state.activeClueModalId;
-  const clue = PHOENIX_BANQUET_STORY.clues.find((c) => c.id === clueId);
+  const clue = pack.clues.find((c) => c.id === clueId);
 
   if (!clueId || !clue) return null;
 
   return (
     <div className="modal-backdrop" onClick={() => storyEngine.closeClueModal()}>
       <div
-        className="modal-card glass-panel-strong"
-        style={{ maxWidth: 520, borderColor: `${clue.color}66` }}
+        className="modal-card glass-panel-strong ornate-frame"
+        style={{ maxWidth: 520, borderColor: `${clue.color}5c` }}
         onClick={(e) => e.stopPropagation()}
       >
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 12 }}>
@@ -22,8 +22,8 @@ export function ClueModal() {
             <span
               className="pill-badge"
               style={{
-                background: `${clue.color}22`,
-                border: `1px solid ${clue.color}66`,
+                background: `${clue.color}1e`,
+                border: `1px solid ${clue.color}58`,
                 color: clue.color,
                 marginBottom: 8,
               }}
@@ -46,19 +46,17 @@ export function ClueModal() {
           </button>
         </div>
 
-        <p style={{ marginTop: 14, fontSize: 13.5, lineHeight: 1.75, color: '#ece5d7' }}>
-          {clue.summary}
-        </p>
+        <p style={{ marginTop: 14, fontSize: 13.5, lineHeight: 1.75, color: '#ece5d7' }}>{clue.summary}</p>
 
         <div
           style={{
             marginTop: 12,
             padding: '12px 14px',
             borderRadius: 12,
-            background: 'rgba(18, 24, 36, 0.84)',
-            border: '1px solid rgba(218, 184, 122, 0.22)',
+            background: 'rgba(16, 22, 34, 0.84)',
+            border: '1px solid rgba(218, 184, 122, 0.2)',
             fontSize: 13,
-            lineHeight: 1.75,
+            lineHeight: 1.78,
             color: '#dfd5c3',
           }}
         >
@@ -70,7 +68,7 @@ export function ClueModal() {
             marginTop: 12,
             padding: '10px 13px',
             borderRadius: 10,
-            background: `${clue.color}16`,
+            background: `${clue.color}14`,
             borderLeft: `3px solid ${clue.color}`,
             fontSize: 12.5,
             color: '#f3f7fa',

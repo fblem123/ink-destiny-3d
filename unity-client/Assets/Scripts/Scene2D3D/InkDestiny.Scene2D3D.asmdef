@@ -1,0 +1,17 @@
+{
+  "name": "InkDestiny.Scene2D3D",
+  "rootNamespace": "InkDestiny.Scene2D3D",
+  "references": [
+    "InkDestiny.Core",
+    "InkDestiny.Engine"
+  ],
+  "includePlatforms": [],
+  "excludePlatforms": [],
+  "allowUnsafeCode": false,
+  "overrideReferences": false,
+  "precompiledReferences": [],
+  "autoReferenced": true,
+  "defineConstraints": [],
+  "versionDefines": [],
+  "noEngineReferences": false
+}

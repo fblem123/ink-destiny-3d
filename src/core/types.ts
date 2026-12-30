@@ -1,14 +1,27 @@
-export type FateOriginId = 'lingxi' | 'prophet' | 'defier';
+export type FateOriginId = string;
 
 export type MindReadStatus = 'locked' | 'resonating' | 'unlocked';
 
 export type CameraMode = 'third' | 'first';
 
-export type NpcId = 'xiao_jingheng' | 'lin_wanrou' | 'lu_chenzhou' | 'chuntao';
+/** Decoupled identifier types so any future StoryPack can define its own cast, props, and scenes */
+export type NpcId = string;
 
-export type ClueMeshType = 'winepot' | 'jade' | 'letter' | 'pouch' | 'ledger';
+export type ClueMeshType = string;
+
+export type SceneThemeId = string;
+
+export type StoryPackId = string;
 
 export type WorldMood = 'moonlit' | 'tense' | 'exposed' | 'triumph' | 'eclipse';
+
+export type NpcPropType = 'sword' | 'fan' | 'mantle' | 'lantern_tray' | 'none' | string;
+
+export type NpcExpression = 'regal' | 'gentle' | 'stoic' | 'timid';
+
+export type NpcGender = 'male' | 'female';
+
+export type NpcEmotionCue = 'shock' | 'trust' | 'alert';
 
 export interface FateOriginDef {
   id: FateOriginId;
@@ -21,6 +34,8 @@ export interface FateOriginDef {
   accentColor: string;
   initialRewritePower: number;
   initialDivergence: number;
+  rewriteDivergenceMultiplier?: number;
+  rewritePressureMultiplier?: number;
 }
 
 export interface WorldSceneFlags {
@@ -31,6 +46,8 @@ export interface WorldSceneFlags {
   allianceWithLu: boolean;
   linExposed: boolean;
   secretRevealed: boolean;
+  /** Extensible story-specific flags for future story packs */
+  custom?: Record<string, boolean | string | number>;
 }
 
 export interface ClueDef {
@@ -45,6 +62,7 @@ export interface ClueDef {
   plotHint: string;
   keyClue?: boolean;
   triggersResonance?: boolean;
+  worldStateReaction?: 'winepot' | string;
 }
 
 export interface DialogueOption {
@@ -74,6 +92,17 @@ export interface ClueReaction {
   narrativeLog: string;
 }
 
+export type DialogueIntent = 'poison' | 'expose' | 'ally' | 'threat' | 'soft' | 'meta' | 'fallback';
+
+export interface NpcIntentReactionRule {
+  intents: DialogueIntent[];
+  trustDelta?: number;
+  suspicionDelta?: number;
+  divergenceDelta?: number;
+  marksContradiction?: boolean;
+  setFlag?: Partial<WorldSceneFlags>;
+}
+
 export interface NpcDef {
   id: NpcId;
   name: string;
@@ -83,7 +112,10 @@ export interface NpcDef {
   accentColor: string;
   robeColor: string;
   sashColor: string;
-  hairStyle: 'crown' | 'bun' | 'ponytail' | 'twin';
+  hairStyle: 'crown' | 'bun' | 'ponytail' | 'twin' | string;
+  gender?: NpcGender;
+  expression?: NpcExpression;
+  propType?: NpcPropType;
   position: [number, number, number];
   rotationY: number;
   publicBio: string;
@@ -95,6 +127,7 @@ export interface NpcDef {
   initialSuspicion: number;
   dialogueOptions: DialogueOption[];
   clueReactions: Record<string, ClueReaction>;
+  intentReactionRules?: NpcIntentReactionRule[];
   freeReplyPersona: {
     poisonReply: string;
     poisonThought: string;
@@ -162,8 +195,36 @@ export interface EndingDef {
   epilogue: string;
 }
 
+export interface MindReadRuleConfig {
+  primaryOriginId: FateOriginId;
+  resonanceClueId: string;
+  hiddenBreakthroughKeyClues: number;
+  hiddenBreakthroughDivergence: number;
+  primaryRouteTitle: string;
+  primaryStepClueLabel: string;
+  primaryStepContradictionLabel: string;
+  primaryUnlockReason: string;
+  hiddenUnlockReason: string;
+  resonanceClueLog: string;
+  resonanceContradictionLog: string;
+  primaryUnlockLog: string;
+  hiddenUnlockLog: string;
+}
+
+export interface CustomRewriteRule {
+  pattern: string;
+  tag: string;
+  divergenceBonus: number;
+  pressureBonus?: number;
+  trustChanges?: Partial<Record<NpcId, number>>;
+  worldFlags?: Partial<WorldSceneFlags>;
+  feedback?: string;
+}
+
 export interface StoryPack {
-  id: string;
+  id: StoryPackId;
+  genre: string;
+  sceneThemeId: SceneThemeId;
   bookTitle: string;
   chapterTitle: string;
   protagonistName: string;
@@ -174,6 +235,9 @@ export interface StoryPack {
   npcs: NpcDef[];
   beats: ScriptBeatDef[];
   endings: EndingDef[];
+  mindReadRules: MindReadRuleConfig;
+  customRewriteRules?: CustomRewriteRule[];
+  resolveEnding?: (state: GameState) => string;
 }
 
 export interface MindReadState {
@@ -237,7 +301,19 @@ export interface ProjectedMarker {
   isFocused?: boolean;
 }
 
+/** Immutable snapshot entry for branching / time-rewind ("回溯快照") */
+export interface GameSnapshot {
+  id: string;
+  label: string;
+  createdAt: number;
+  actNumber: number;
+  divergence: number;
+  rewrittenCount: number;
+  stateJson: string;
+}
+
 export interface GameState {
+  storyPackId: StoryPackId;
   started: boolean;
   originId: FateOriginId | null;
   cameraMode: CameraMode;
@@ -251,6 +327,7 @@ export interface GameState {
   activeNpcId: NpcId | null;
   scriptPanelOpen: boolean;
   fateModalOpen: boolean;
+  snapshotModalOpen: boolean;
   settingsModalOpen: boolean;
   mindRead: MindReadState;
   worldFlags: WorldSceneFlags;
@@ -261,4 +338,5 @@ export interface GameState {
   eventLog: string[];
   endingId: string | null;
   llmConfig: LlmConfig;
+  snapshots: GameSnapshot[];
 }

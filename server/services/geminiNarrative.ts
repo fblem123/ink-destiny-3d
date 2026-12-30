@@ -72,8 +72,8 @@ export async function generateCloudDialogue(req: CloudDialogueRequest) {
     `你正在扮演穿书古风短剧《凤鸣九霄》第三回「水榭毒酒夜宴」中的角色：${req.npcName}（${req.npcTitle}，${req.roleTag}）。`,
     `表面人设：${req.publicBio}`,
     `隐藏秘密：${req.hiddenSecret}`,
-    `当前数值：好感 ${req.trust}/100，戒心 ${req.suspicion}/100，剧情偏离度 ${req.divergence}%。`,
-    `玩家已掌握线索：${req.discoveredClues.join('、') || '暂无'}。`,
+    `当前数值：好感 ${req.trust ?? 50}/100，戒心 ${req.suspicion ?? 50}/100，剧情偏离度 ${req.divergence ?? 0}%。`,
+    `玩家已掌握线索：${(Array.isArray(req.discoveredClues) ? req.discoveredClues : []).join('、') || '暂无'}。`,
     `严格输出 JSON：{"reply":"表面古风台词(40-90字)","innerThought":"真实内心想法OS，形成强烈戏剧反差(35-75字)","trustDelta":-20到20整数,"suspicionDelta":-20到20整数,"divergenceDelta":0到18整数,"marksContradiction":布尔值}`,
   ].join('\n');
 
